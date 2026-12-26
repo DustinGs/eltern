@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Elterngeld">
+<meta name="robots" content="noindex">
+<title>Elterngeld-Kasse</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Layout: eine Spalte, Monat wählen, Restbetrag gross, darunter erfassen, Zeiträume, Einstellungen */
+:root{color-scheme:light;--bg:#eef3f4;--card:#fff;--fg:#13262b;--mute:#566b71;--line:#d5e0e2;--acc:#0d6e76;--on:#fff;--bad:#b3362c;--warn:#8a5a00;--warnbg:#fff1d0;
+--disp:'Bricolage Grotesque',system-ui,sans-serif;--body:'Figtree',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1719;--card:#162326;--fg:#e4eef0;--mute:#98adb2;--line:#2a3d42;--acc:#55c2c9;--on:#06282b;--bad:#ff8a7d;--warn:#ffd27a;--warnbg:#3a2e12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1719;--card:#162326;--fg:#e4eef0;--mute:#98adb2;--line:#2a3d42;--acc:#55c2c9;--on:#06282b;--bad:#ff8a7d;--warn:#ffd27a;--warnbg:#3a2e12;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums}
+main{max-width:640px;margin:auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+main>*{min-width:0}
+h1,h2{font-family:var(--disp);margin:0;text-wrap:balance}h1{font-size:28px}h2{font-size:19px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mute{color:var(--mute);font-size:13px}.bad{color:var(--bad)}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+button{cursor:pointer;font-weight:700}button.p{background:var(--acc);border-color:var(--acc);color:var(--on)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute)}label input,label select{color:var(--fg);font-size:16px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;gap:8px}
+.big{font-family:var(--disp);font-size:46px;font-weight:800;color:var(--acc);line-height:1.1;margin-block:8px 2px}.big.bad{color:var(--bad)}
+.r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.r>span:first-child{min-width:0;overflow-wrap:anywhere}.r>span:last-child{white-space:nowrap}
+.r.sum{font-weight:700}.r button{width:auto;padding:0 8px;font-weight:500;margin-left:8px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:10px}
+.ph{border-top:1px solid var(--line);padding-block:12px}.ph.now{border-top:3px solid var(--acc)}
+.ph b{font-family:var(--disp)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th,td{text-align:right;padding:7px 2px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}td button{width:auto;padding:3px 0;border:0;background:none;color:var(--acc);text-decoration:underline;text-align:left}tr.now td{font-weight:700;background:var(--bg)}td.bad{color:var(--bad)}
+summary{font-family:var(--disp);font-weight:600;font-size:17px;cursor:pointer}
+form,.stack{display:grid;gap:8px;margin-top:10px}
+</style>
+<main id="login" hidden>
+<h1>Elterngeld-Kasse</h1>
+<section><form id="lF">
+  <label>E-Mail<input id="lMail" type="email" autocomplete="username" required></label>
+  <label>Passwort<input id="lPw" type="password" autocomplete="current-password" required></label>
+  <button class="p">Anmelden</button>
+  <div class="bad" id="lErr" role="alert"></div>
+</form></section>
+</main>
+<main id="app" hidden>
+<header><h1>Elterngeld-Kasse</h1><div class="mute" id="status" role="status">Daten werden geladen …</div></header>
+<section>
+  <div class="nav"><button id="prev" aria-label="Vorheriger Monat">‹</button><select id="month" aria-label="Lebensmonat"></select><button id="next" aria-label="Nächster Monat">›</button></div>
+  <div class="mute" style="margin-top:12px">In diesem Monat noch übrig</div>
+  <div class="big" id="rest"></div>
+  <div class="mute" id="cum"></div>
+  <div id="lines" style="margin-top:8px"></div>
+</section>
+<section>
+  <label>Standard-Fixkosten pro Monat in € (gilt für alle Monate)<input id="c_fix" inputmode="decimal"></label>
+</section>
+<section>
+  <h2>Kosten, die nicht monatlich kommen</h2>
+  <div class="mute">Zum Beispiel vierteljährlich oder alle 2 Monate. Sie kommen in den fälligen Monaten zu den Standard-Fixkosten dazu.</div>
+  <div id="zList" style="margin-top:8px"></div>
+  <form id="zF">
+    <div class="g"><label>Bezeichnung<input id="zName" maxlength="40" required></label><label>Betrag in €<input id="zAmt" inputmode="decimal" required></label></div>
+    <div class="g"><label>Wie oft<select id="zInt"><option value="2">alle 2 Monate</option><option value="3">vierteljährlich</option><option value="6">halbjährlich</option><option value="12">jährlich</option><option value="0">einmalig</option></select></label><label>Erstmals fällig<select id="zStart"></select></label></div>
+    <button>Hinzufügen</button>
+  </form>
+</section>
+<section>
+  <h2>Variable Kosten hinzufügen</h2>
+  <form id="exp">
+    <div class="g"><label>Betrag in €<input id="eAmt" inputmode="decimal" required></label>
+    <label>Kategorie<select id="eCat"><option>Lebensmittel</option><option>Baby</option><option>Drogerie</option><option>Auto &amp; Tanken</option><option>Freizeit</option><option>Anschaffung</option><option>Sonstiges</option></select></label></div>
+    <div class="g"><label>Notiz<input id="eText" maxlength="60"></label>
+    <label>Wer<select id="eWho"><option>Dustin</option><option>Partnerin</option><option>Gemeinsam</option></select></label></div>
+    <button class="p">Hinzufügen</button>
+  </form>
+  <div id="list" style="margin-top:10px"></div>
+</section>
+<section><h2>Monat für Monat</h2><div class="mute">Antippen öffnet den Monat. Ein Monat läuft wie beim Elterngeld vom 22. bis zum 21.</div><div class="tw"><table><thead><tr><th>Monat</th><th>Fix</th><th>Variabel</th><th>Übrig</th></tr></thead><tbody id="months"></tbody></table></div></section>
+<details><summary>Zeiträume</summary><div class="mute">Verfügbar = Einnahmen minus Fixkosten und erfasste Ausgaben. Der Stand bis Periodenende enthält Startguthaben und alle Vormonate.</div><div id="phases" style="margin-top:8px"></div></details>
+<details><summary>Beträge anpassen</summary><div class="stack" id="cfg"></div></details>
+<button type="button" id="logout">Abmelden</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const num=s=>{s=String(s).trim().replace(/[€\s]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return s===''?NaN:Number(s)};
+const D=(y,m,d)=>Date.UTC(y,m,d),DAY=864e5;
+const fmt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'UTC'});
+const M=Array.from({length:17},(_,i)=>({n:i+1,a:D(2027,i,22),b:D(2027,i+1,21)}));
+const PH=[[1,1],[2,2],[3,9],[10,15],[16,17]];
+const DEF={egStart:0,egIch1:0,gehaltIch:0,egBasis:0,egPlusSie:0,gehaltSie:0,egPlusIch:0,start:0,kindergeld:0,fix:0};
+let cfg={...DEF},exps=[],sel=0;
+const today=Date.now();M.forEach((m,i)=>{if(today>=m.a)sel=i});
+
+function income(m){
+  const c=k=>Number(cfg[k])||0,n=m.n,out=[];
+  if(n<=2)out.push(['Elterngeld Partnerin',c('egStart')]);
+  if(n===1)out.push(['Elterngeld Dustin',c('egIch1')]);
+  if(n>=2&&n<=15)out.push(['Gehalt Dustin',c('gehaltIch')]);
+  if(n>=3&&n<=9)out.push(['Elterngeld Basis Partnerin',c('egBasis')]);
+  if(n>=10&&n<=15)out.push(['ElterngeldPlus Partnerin',c('egPlusSie')]);
+  if(n>=16){out.push(['Gehalt Partnerin',c('gehaltSie')]);out.push(['ElterngeldPlus Dustin',c('egPlusIch')])}
+  if(c('kindergeld'))out.push(['Kindergeld',c('kindergeld')]);
+  return {out,total:out.reduce((s,x)=>s+x[1],0)};
+}
+const sum=a=>a.reduce((s,x)=>s+(Number(x.betrag)||0),0);
+const mName=m=>new Date(m.a).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
+const INT={0:'einmalig',2:'alle 2 Monate',3:'vierteljährlich',6:'halbjährlich',12:'jährlich'};
+const extras=n=>(cfg.zusatz||[]).filter(z=>z.alle?n>=z.ab&&(n-z.ab)%z.alle===0:n===z.ab);
+function calc(){let cum=Number(cfg.start)||0;
+  return M.map(m=>{const inc=income(m),list=exps.filter(e=>e.monat===m.n),v=sum(list),ex=extras(m.n),fx=(Number(cfg.fix)||0)+sum(ex),rest=inc.total-fx-v;cum+=rest;return{m,inc,list,v,fx,ex,rest,cum}})}
+
+function row(label,val,cls,onDel){const d=document.createElement('div');d.className='r '+(cls||'');const a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent=val;d.append(a,b);
+  if(onDel){const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label',label+' löschen');x.onclick=()=>{if(x.dataset.ok)onDel();else{x.dataset.ok=1;x.textContent='Löschen?'}};b.append(x)}return d}
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+
+function render(){
+  const all=calc(),r=all[sel];$('month').value=sel;
+  $('rest').textContent=eur(r.rest);$('rest').className='big'+(r.rest<0?' bad':'');
+  $('cum').textContent=`Gesamtstand inkl. Vormonate bis ${fmt(r.m.b)}: ${eur(r.cum)}`;
+  $('lines').replaceChildren(...r.inc.out.map(x=>row(x[0],eur(x[1]))),row('Einnahmen',eur(r.inc.total),'sum'),row('Standard-Fixkosten','− '+eur(Number(cfg.fix)||0)),...r.ex.map(z=>row(z.name,'− '+eur(z.betrag))),row('Budget für variable Kosten',eur(r.inc.total-r.fx),'sum'),row('Ausgegeben (variabel)','− '+eur(r.v)));
+  $('list').replaceChildren(...[...r.list].sort((a,b)=>String(b.erstellt).localeCompare(String(a.erstellt))).map(e=>row(`${e.kat}${e.text?' · '+e.text:''} (${e.wer})`,eur(Number(e.betrag)||0),'',()=>store.del('ausgaben',e.id))));
+  if(!r.list.length)$('list').replaceChildren(el('div','mute','Noch keine Ausgaben in diesem Monat.'));
+  $('zList').replaceChildren(...(cfg.zusatz||[]).map(z=>row(`${z.name} (${INT[z.alle]}, ab ${mName(M[z.ab-1])})`,eur(z.betrag),'',()=>{if(!guard())return;cfg={...cfg,zusatz:cfg.zusatz.filter(x=>x.id!==z.id)};render();store.saveCfg()})));
+  $('months').replaceChildren(...all.map((x,i)=>{const tr=el('tr',i===sel?'now':'',''),first=el('td','',''),b=el('button','',new Date(x.m.a).toLocaleDateString('de-DE',{month:'short',year:'2-digit',timeZone:'UTC'}));
+    b.type='button';b.setAttribute('aria-label',mName(x.m)+' öffnen');b.onclick=()=>{sel=i;render();$('month').scrollIntoView({block:'center'})};first.append(b);
+    const z=v=>Math.round(v).toLocaleString('de-DE')+' €';
+    tr.append(first,el('td','',z(x.fx)),el('td','',z(x.v)),el('td',x.rest<0?'bad':'',z(x.rest)));return tr}));
+  $('phases').replaceChildren(...PH.map(([f,t])=>{const p=all.slice(f-1,t),n=p.length,box=el('div','ph'+(sel+1>=f&&sel+1<=t?' now':''),'');
+    const s=k=>p.reduce((a,x)=>a+k(x),0),inc=s(x=>x.inc.total);
+    box.append(el('b','',`${fmt(p[0].m.a)} – ${fmt(p[n-1].m.b)}`),el('div','mute',`${n} ${n>1?'Monate':'Monat'}`),
+      row('Ø Einnahmen pro Monat',eur(inc/n)),row('Ø nach Fixkosten pro Monat',eur((inc-s(x=>x.fx))/n)),row('Übrig in diesem Zeitraum',eur(s(x=>x.rest)),s(x=>x.rest)<0?'bad':''),row('Stand bis Periodenende',eur(p[n-1].cum),'sum'+(p[n-1].cum<0?' bad':'')));
+    return box}));
+  for(const k in DEF){const i=$('c_'+k);if(i&&document.activeElement!==i)i.value=typeof cfg[k]==='number'?String(cfg[k]).replace('.',','):cfg[k]}
+}
+
+M.forEach((m,i)=>$('month').add(new Option(`${mName(m)} (${fmt(m.a).slice(0,6)}–${fmt(m.b).slice(0,6)})`,i)));
+$('month').onchange=e=>{sel=+e.target.value;render()};
+$('prev').onclick=()=>{sel=Math.max(0,sel-1);render()};
+$('next').onclick=()=>{sel=Math.min(16,sel+1);render()};
+[['egStart','Elterngeld Partnerin, Monat 1 und 2'],['egIch1','Elterngeld Dustin, Monat 1'],['gehaltIch','Netto Dustin bei Vollzeit'],['egBasis','Basiselterngeld Partnerin'],['egPlusSie','ElterngeldPlus Partnerin'],['gehaltSie','Netto Partnerin bei Vollzeit'],['egPlusIch','ElterngeldPlus Dustin'],['kindergeld','Kindergeld pro Monat (optional)'],['start','Startguthaben am 22.01.27']].forEach(([k,t])=>{
+  const l=el('label','',t),i=document.createElement('input');i.id='c_'+k;i.inputMode='decimal';l.append(i);$('cfg').append(l);
+  i.onchange=()=>{let v=num(i.value);if(isNaN(v))v=DEF[k];cfg={...cfg,[k]:v};render();store.saveCfg()};
+});
+M.forEach(m=>$('zStart').add(new Option(mName(m),m.n)));
+$('zF').onsubmit=e=>{e.preventDefault();if(!guard())return;const betrag=num($('zAmt').value),name=$('zName').value.trim();if(!(betrag>0)||!name){say('Bitte Bezeichnung und Betrag über 0 eingeben.');return}
+  cfg={...cfg,zusatz:[...(cfg.zusatz||[]),{id:String(Date.now()),name,betrag,alle:+$('zInt').value,ab:+$('zStart').value}]};$('zName').value=$('zAmt').value='';render();store.saveCfg()};
+$('c_fix').onchange=e=>{const v=e.target.value.trim()===''?0:num(e.target.value);if(!(v>=0)){say('Bitte eine Zahl eingeben, z. B. 1850.');return}cfg={...cfg,fix:v};render();store.saveCfg()};
+
+let ready=false;
+const say=t=>$('status').textContent=t;
+const fail=()=>say('Speichern hat nicht geklappt. Prüfe deine Internetverbindung und versuche es erneut.');
+const sb=supabase.createClient('https://pxlxnjeixpsrtnryecth.supabase.co','sb_publishable_o-brYpule0SalqIlfgVoHQ__FlExjU4');
+const locks=[];let q=Promise.resolve(),channel=null,loading=0;
+const lock=on=>locks.forEach(i=>i.disabled=on);
+const check=r=>{if(r.error)throw r.error;return r.data};
+async function load(){
+  const nr=++loading;
+  try{
+    await q;
+    const [m,e,c]=await Promise.all([sb.from('mitglieder').select('email'),sb.from('ausgaben').select('*'),sb.from('einstellungen').select('daten').single()]);
+    if(nr!==loading)return;
+    if(!check(m).length){ready=false;lock(true);say('Diese E-Mail-Adresse hat keinen Zugriff.');return}
+    exps=check(e);cfg={...DEF,...check(c).daten};ready=true;lock(false);say('Gemeinsam gespeichert.');render();
+  }catch(x){if(nr===loading)say('Daten sind gerade nicht erreichbar.')}
+}
+const store={
+  add:async(t,o)=>{check(await sb.from(t).insert(o));await load()},
+  del:async(t,id)=>{const r=await sb.from(t).delete().eq('id',id);if(r.error)fail();else load()},
+  saveCfg:()=>{const daten=cfg;q=q.then(async()=>check(await sb.from('einstellungen').update({daten}).eq('id',1).select().single())).catch(fail)}
+};
+function show(session){
+  $('login').hidden=!!session;$('app').hidden=!session;
+  if(session&&!channel){
+    channel=sb.channel('kasse').on('postgres_changes',{event:'*',schema:'public'},load).subscribe();load();
+  }else if(!session){
+    if(channel){sb.removeChannel(channel);channel=null}
+    loading++;ready=false;lock(true);exps=[];cfg={...DEF};render();
+  }
+}
+function guard(){if(!ready)say('Einen Moment, die Daten laden noch.');return ready}
+async function submit(form,coll,obj){
+  if(!guard())return;if(!(obj.betrag>0)){say('Bitte einen Betrag über 0 eingeben, z. B. 12,50.');return}
+  const inputs=[...form.querySelectorAll('input')],old=inputs.map(i=>i.value);inputs.forEach(i=>i.value='');
+  try{await store.add(coll,obj)}catch(e){inputs.forEach((i,n)=>i.value=old[n]);fail()}
+}
+$('exp').onsubmit=e=>{e.preventDefault();submit(e.target,'ausgaben',{monat:sel+1,betrag:num($('eAmt').value),kat:$('eCat').value,text:$('eText').value.trim(),wer:$('eWho').value})};
+locks.push(...$('cfg').querySelectorAll('input'),$('c_fix'));lock(true);
+render();
+$('lF').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';
+  const {error}=await sb.auth.signInWithPassword({email:$('lMail').value.trim(),password:$('lPw').value});
+  if(error)$('lErr').textContent='Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.';else $('lPw').value=''};
+$('logout').onclick=()=>sb.auth.signOut();
+sb.auth.onAuthStateChange((_,session)=>setTimeout(()=>show(session),0));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&channel)load()});
+</script>
+
+</html>
